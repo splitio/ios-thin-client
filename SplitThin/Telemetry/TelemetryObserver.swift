@@ -11,11 +11,13 @@ final class TelemetryObserver: Observer, @unchecked Sendable {
     private var metrics: SessionMetricsDTO
     private var hasDataToSave = false
     private let storage: TelemetryWriteStorage
+    private let isEnabled: Bool
     private let lock = NSLock()
     private var debounceTask: Task<Void, Never>?
 
-    init(storage: TelemetryWriteStorage, sessionId: String, config: SplitClientConfig) {
+    init(storage: TelemetryWriteStorage, sessionId: String, config: SplitClientConfig, isEnabled: Bool = true) {
         self.storage = storage
+        self.isEnabled = isEnabled
         self.sessionId = sessionId
         self.metrics = SessionMetricsDTO(
             sessionId: sessionId,
@@ -30,6 +32,7 @@ final class TelemetryObserver: Observer, @unchecked Sendable {
     }
 
     func notify(event: ObservableEvent) {
+        guard isEnabled else { return }
         let didUpdate = withLock(lock) {
             let updated = updateMetrics(for: event)
             if updated { hasDataToSave = true }
@@ -40,7 +43,8 @@ final class TelemetryObserver: Observer, @unchecked Sendable {
         }
     }
 
-    func persistNow() async {        
+    func persistNow() async {
+        guard isEnabled else { return }
         let snapshot: SessionMetricsDTO? = withLock(lock) {
             debounceTask?.cancel()
             debounceTask = nil

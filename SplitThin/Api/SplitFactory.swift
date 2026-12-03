@@ -80,8 +80,8 @@ public final class DefaultSplitFactory: SplitFactory, @unchecked Sendable {
         let submissionCoordinator = DefaultEventSubmissionCoordinator(eventTask: eventTask, observer: factoryObserver)
         self.eventsTracker = DefaultEventsTracker(storage: eventsStorage, coordinator: submissionCoordinator, observer: factoryObserver)
         self.eventsScheduler = DefaultEventsPeriodicScheduler(coordinator: submissionCoordinator, intervalSeconds: config.pushRate)
-        self.telemetryObserver = TelemetryObserver(storage: telemetryStorage, sessionId: UUID().uuidString, config: config)
-        self.telemetrySubmitter = DefaultTelemetrySubmitter(storage: telemetryStorage, secureHttpClient: secureHttpClient, observer: telemetryObserver)
+        self.telemetryObserver = TelemetryObserver(storage: telemetryStorage, sessionId: UUID().uuidString, config: config, isEnabled: false)
+        self.telemetrySubmitter = DefaultTelemetrySubmitter(storage: telemetryStorage, secureHttpClient: secureHttpClient, observer: telemetryObserver, isEnabled: false)
 
         splitManager.activeTargetsProvider = { [weak self] in
             guard let self else { return [] }

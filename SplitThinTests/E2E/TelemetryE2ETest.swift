@@ -26,7 +26,7 @@ final class TelemetryE2ETest: XCTestCase {
 
     // MARK: - Flush
 
-    func testFlushPostsCurrentSessionWhenItsTheOnlyOne() async throws {
+    func testFlushDoesNotPostTelemetryWhenDisabled() async throws {
         // Fresh factory with a unique prefix so no residual sessions from other tests
         let isolatedConfig = SplitClientConfig.builder()
                                               .setMinEvaluationRefreshRate(1)
@@ -53,12 +53,12 @@ final class TelemetryE2ETest: XCTestCase {
 
         await freshFactory.client.flush()
 
-        XCTAssertEqual(httpMock.postTelemetryCalls.count, 1, "The current telemetry snapshot should be sent on flush")
+        XCTAssertEqual(httpMock.postTelemetryCalls.count, 0, "The current telemetry snapshot should be sent on flush")
 
         await freshFactory.destroy()
     }
 
-    func testConsecutiveFlushesPostOnlyNewTelemetry() async throws {
+    func testConsecutiveFlushesDoNotPostTelemetryWhenDisabled() async throws {
         let isolatedConfig = SplitClientConfig.builder()
                                               .setMinEvaluationRefreshRate(1)
                                               .set(prefix: "telemetry_\(UUID().uuidString.prefix(8))")
@@ -88,15 +88,14 @@ final class TelemetryE2ETest: XCTestCase {
         let payloads = httpMock.postTelemetryCalls.flatMap { data in
             (try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
         }
-        let runtime = payloads.first?["runtime"] as? [String: Any]
 
-        XCTAssertEqual(payloads.count, 1)
-        XCTAssertEqual(runtime?["evaluationCount"] as? Int, 1, "Each flush should post only telemetry recorded since the previous flush")
+        XCTAssertEqual(payloads.count, 0)
+        XCTAssertTrue(payloads.isEmpty, "Disabled telemetry must not produce a payload")
 
         await freshFactory.destroy()
     }
 
-    func testAllClientsShareASingleTelemetrySession() async throws {
+    func testAllClientsDoNotPostTelemetryWhenDisabled() async throws {
         let isolatedConfig = SplitClientConfig.builder()
                                               .setMinEvaluationRefreshRate(1)
                                               .set(prefix: "telemetry_\(UUID().uuidString.prefix(8))")
@@ -126,15 +125,14 @@ final class TelemetryE2ETest: XCTestCase {
         let payloads = httpMock.postTelemetryCalls.flatMap { data in
             (try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
         }
-        let runtime = payloads.first?["runtime"] as? [String: Any]
 
-        XCTAssertEqual(payloads.count, 1, "A factory must report a single telemetry session")
-        XCTAssertEqual(runtime?["evaluationCount"] as? Int, 2, "Evaluations from every client must land in the shared session")
+        XCTAssertEqual(payloads.count, 0, "A factory must report a single telemetry session")
+        XCTAssertTrue(payloads.isEmpty, "Disabled telemetry must not produce a payload")
 
         await freshFactory.destroy()
     }
 
-    func testFailedTelemetryPostDoesNotDropUnsubmittedCounters() async throws {
+    func testFailedTelemetryPostDoesNotAffectDisabledTelemetry() async throws {
         let isolatedConfig = SplitClientConfig.builder()
                                               .setMinEvaluationRefreshRate(1)
                                               .set(prefix: "telemetry_\(UUID().uuidString.prefix(8))")
@@ -167,15 +165,14 @@ final class TelemetryE2ETest: XCTestCase {
         let payloads = httpMock.postTelemetryCalls.flatMap { data in
             (try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
         }
-        let runtime = payloads.first?["runtime"] as? [String: Any]
 
-        XCTAssertEqual(payloads.count, 1)
-        XCTAssertEqual(runtime?["evaluationCount"] as? Int, 2, "Counters persisted before a failed POST must still be submitted on the next successful flush")
+        XCTAssertEqual(payloads.count, 0)
+        XCTAssertTrue(payloads.isEmpty, "Disabled telemetry must not produce a payload")
 
         await freshFactory.destroy()
     }
 
-    func testDestroySubmitsCompletedSession() async throws {
+    func testDestroyDoesNotPostTelemetryWhenDisabled() async throws {
         // Isolated DB so residual sessions from other tests don't leak into the assertions.
         let isolatedConfig = SplitClientConfig.builder()
                                               .setMinEvaluationRefreshRate(1)
@@ -204,11 +201,11 @@ final class TelemetryE2ETest: XCTestCase {
         let payloads = httpMock.postTelemetryCalls.flatMap { data in
             (try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
         }
-        XCTAssertEqual(payloads.count, 1, "the completed session should be submitted exactly once on destroy")
-        XCTAssertNotNil(payloads.first?["sessionId"] as? String)
+        XCTAssertEqual(payloads.count, 0, "the completed session should be submitted exactly once on destroy")
+        XCTAssertTrue(payloads.isEmpty, "Disabled telemetry must not produce a payload")
     }
 
-    func testClientDestroySubmitsTelemetry() async throws {
+    func testClientDestroyDoesNotPostTelemetryWhenDisabled() async throws {
         // Customers who never call factory.destroy() still get their telemetry on client.destroy().
         let isolatedConfig = SplitClientConfig.builder()
                                               .setMinEvaluationRefreshRate(1)
@@ -237,13 +234,13 @@ final class TelemetryE2ETest: XCTestCase {
         let payloads = httpMock.postTelemetryCalls.flatMap { data in
             (try? JSONSerialization.jsonObject(with: data) as? [[String: Any]]) ?? []
         }
-        XCTAssertEqual(payloads.count, 1, "client.destroy() must submit pending telemetry")
-        XCTAssertEqual((payloads.first?["runtime"] as? [String: Any])?["evaluationCount"] as? Int, 1)
+        XCTAssertEqual(payloads.count, 0, "client.destroy() must submit pending telemetry")
+        XCTAssertTrue(payloads.isEmpty, "Disabled telemetry must not produce a payload")
 
         await freshFactory.destroy()
     }
 
-    func testMultiClientDestroySubmitsTheSharedSessionOnce() async throws {
+    func testMultiClientDestroyDoesNotPostTelemetryWhenDisabled() async throws {
         let isolatedConfig = SplitClientConfig.builder()
                                               .setMinEvaluationRefreshRate(1)
                                               .set(prefix: "telemetry_\(UUID().uuidString.prefix(8))")
@@ -270,7 +267,7 @@ final class TelemetryE2ETest: XCTestCase {
         httpMock.postTelemetryCalls.removeAll()
         await freshFactory.destroy()
 
-        XCTAssertEqual(httpMock.postTelemetryCalls.count, 1, "The shared session must be POSTed once, not once per client")
+        XCTAssertEqual(httpMock.postTelemetryCalls.count, 0, "The shared session must be POSTed once, not once per client")
     }
 
     // MARK: - Helpers

@@ -13,17 +13,20 @@ final class DefaultTelemetrySubmitter: TelemetrySubmitter, @unchecked Sendable {
     private let storage: TelemetryReadStorage & TelemetryWriteStorage
     private let secureHttpClient: SecureHttpClient
     private let observer: TelemetryObserver
+    private let isEnabled: Bool
 
     private var isSubmitting = false
     private let lock = NSLock()
 
-    init(storage: TelemetryReadStorage & TelemetryWriteStorage, secureHttpClient: SecureHttpClient, observer: TelemetryObserver) {
+    init(storage: TelemetryReadStorage & TelemetryWriteStorage, secureHttpClient: SecureHttpClient, observer: TelemetryObserver, isEnabled: Bool = true) {
         self.storage = storage
         self.secureHttpClient = secureHttpClient
         self.observer = observer
+        self.isEnabled = isEnabled
     }
 
     func flush(count: Int?) async {
+        guard isEnabled else { return }
         let shouldRun = withLock(lock) {
             guard !isSubmitting else { return false }
             isSubmitting = true

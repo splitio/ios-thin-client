@@ -121,6 +121,19 @@ final class TelemetrySubmitterTests: XCTestCase {
         XCTAssertEqual(observerStorage.savedSessions.last?.metrics.runtime.evaluationCount, 4)
     }
 
+    func testDisabledSubmitterDoesNotPostOrRemove() async {
+        storage.allRecords = [makeRecord(sessionId: "s1")]
+        let disabled = DefaultTelemetrySubmitter(storage: storage,
+                                                 secureHttpClient: httpClient,
+                                                 observer: observer,
+                                                 isEnabled: false)
+
+        await disabled.flush(count: nil)
+
+        XCTAssertTrue(httpClient.postTelemetryCalls.isEmpty)
+        XCTAssertTrue(storage.removedSessionIds.isEmpty)
+    }
+
     // MARK: - Helpers
 
     private func recordEvaluations(_ count: Int) {

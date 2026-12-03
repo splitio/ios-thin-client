@@ -116,6 +116,18 @@ final class TelemetryObserverTests: XCTestCase {
         XCTAssertEqual(storage.savedSessions.last?.metrics.runtime.evaluationCount, 2)
     }
 
+    func testDisabledObserverDoesNotPersist() async {
+        let disabled = TelemetryObserver(storage: storage,
+                                         sessionId: "disabled",
+                                         config: SplitClientConfig.builder().build(),
+                                         isEnabled: false)
+
+        disabled.notify(event: .jwtFetchSucceeded(expiresAt: 999, pushEnabled: true))
+        await disabled.persistNow()
+
+        XCTAssertTrue(storage.savedSessions.isEmpty)
+    }
+
     // MARK: - Session ID
 
     func testSessionIdIsPreserved() {
