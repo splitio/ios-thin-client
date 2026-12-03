@@ -1,3 +1,6 @@
+1.0.2 (Dec 3, 2026)
+- Updated ios-client dependency to 3.8.2.
+
 1.0.1 (Nov 5, 2026)
 - Fixed internal dependency tag to stable.
 
